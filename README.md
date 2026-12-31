@@ -39,11 +39,25 @@ To stop spectrum delivery to the tile, turn off **Receive the audio spectrum** a
 
 Tap the visualization to pick an effect. **Covers** opens three built-in illustrations. **Auto** switches between manual selection, track changes, and intervals of 30 seconds, 1 minute or 3 minutes. Timers advance only on non-silent frames with the menu closed.
 
-The widget starts in **Flow** with **By track** enabled whenever PhoneBox reloads it. Track changes use the title and artist supplied by PhoneBox. If a player provides no title, use a timer. Silence lets the animation settle and stop. If you see **No spectrum data**, check the spectrum option and the panel’s connection to the computer.
+By default, the widget starts in **Flow** with **By track** enabled. Track changes use the title and artist supplied by PhoneBox. If a player provides no title, use a timer. In silence, peaks fall, particles fade and history scrolls out before drawing stops. If you see **No spectrum data**, check the spectrum option and the panel’s connection to the computer.
+
+### Customize the visualizer
+
+![Live palette editor](previews/style.png)
+
+Open **Auto** from the effect picker.
+
+- **Favorites** limits automatic rotation to the highlighted effects. Tap the count to finish. Clear all highlights to rotate through all 15. Manual selection always shows every effect.
+- **Style** previews six palettes, extra glow, gain and animation speed. Gain changes the response to sound. Speed changes motion and decay while the rotation timer keeps real time. Tap ↺ to reset the style or ✓ to return to the visualizer. The original palette with zero extra glow avoids extra filter passes.
+- **Presets** has three slots. Save the current effect, cover, style, favorites and rotation schedule together. Tap a saved effect to recall it. Changes made on the panel last until PhoneBox reloads the widget.
+
+### Keep settings across reloads
+
+Download [Spectrum.html](Spectrum.html) as a raw file and open it locally in a desktop browser. This preview uses simulated levels and plays no audio. Configure the widget, then choose **Auto → Presets → Download HTML**. The file includes the current setup and all three slots. Paste the contents of **Spectrum.custom.html** into the existing Custom HTML tile and save in PhoneBox. To change the defaults later, open the customized file in your browser again.
 
 ## What the widget reads, stores and sends
 
-PhoneBox runs this widget in a sandboxed Custom HTML frame. The widget reads connection status, 48 spectrum levels and the current media title, artist and playback flag. It keeps a short visual history and selections in memory. PhoneBox saves the widget code and layout with your other settings. The visualizer makes no network requests, records no audio, runs no shortcuts and writes nothing to persistent storage.
+PhoneBox runs this widget in a sandboxed Custom HTML frame. The widget reads connection status, 48 spectrum levels and the current media title, artist and playback flag. It keeps a short visual history and selections in memory. PhoneBox saves the widget code and layout with your other settings. The visualizer makes no network requests, records no audio, runs no shortcuts and uses no browser storage. Only the standalone local preview offers a file download.
 
 ## Compatibility
 

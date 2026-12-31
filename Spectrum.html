@@ -1,3 +1,5 @@
+<!doctype html>
+<meta charset="utf-8" />
 <!--
 MIT License
 
@@ -21,7 +23,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<style>
+<style id="spectrum-css">
   html,
   body {
     height: 100%;
@@ -97,13 +99,15 @@ SOFTWARE.
   [hidden] {
     display: none !important;
   }
-  nav[data-page='main'] {
+  nav[data-page='main'],
+  nav[data-page='favorites'] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  nav[data-page='main'] button {
+  nav[data-page='main'] button,
+  nav[data-page='favorites'] button {
     font-size: min(9.5vh, 3.65vw);
   }
-  nav[data-page='main'] button.long {
+  nav button.long {
     font-size: min(8.5vh, 2.9vw);
   }
   nav[data-page='main'] button.auto {
@@ -122,17 +126,152 @@ SOFTWARE.
   nav[data-page='covers'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  nav:not([data-page='main']) button {
+  nav[data-page='covers'] button {
     font-size: min(13vh, 4.4vw);
+  }
+  nav[data-page='auto'] button,
+  nav[data-page='presets'] button {
+    font-size: min(10.5vh, 3.85vw);
+  }
+  nav .accent {
+    color: #8affdf;
+    background: #10312f;
+    box-shadow: inset 0 0 0 1px #235d56;
+  }
+  nav .muted {
+    color: #a5b6cf;
+  }
+  nav button:disabled {
+    color: #8492a8;
+    background: #101722;
+    cursor: default;
+  }
+  nav[data-page='presets'] {
+    grid-template-rows: repeat(3, 1fr);
+  }
+  nav[data-page='presets'] .footer {
+    grid-column: span 2;
+  }
+  nav .note {
+    display: grid;
+    place-items: center;
+    color: #adbfcc;
+    font-size: min(9vh, 3.4vw);
+    text-align: center;
+  }
+  nav[data-page='style'] {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(#020309d9, transparent 38%, transparent 62%, #020309d9);
+  }
+  nav[data-page='style'] .bar {
+    display: flex;
+    gap: 1.6vh;
+    height: 22vh;
+    padding: 1.6vh;
+    background: #080c14ee;
+    border-radius: 5vh;
+    align-items: stretch;
+  }
+  nav[data-page='style'] button {
+    flex: 1;
+    font-size: min(10vh, 3.65vw);
+    min-width: 0;
+  }
+  nav[data-page='style'] .small {
+    flex: 0 0 12%;
+    font-size: min(14vh, 5.6vw);
+  }
+  nav[data-page='style'] .swatch {
+    color: white;
+    text-shadow: 0 1px 3px black;
+    border-radius: 3.5vh;
+    font-size: min(13vh, 5vw);
+  }
+  nav .swatch[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px white;
+  }
+  nav input {
+    flex: 1;
+    min-width: 0;
+    margin: 0 3%;
+    accent-color: #67f8df;
+    touch-action: none;
+  }
+  nav .value {
+    align-self: center;
+    min-width: 4ch;
+    text-align: center;
+    font-size: min(11vh, 4vw);
+    font-variant-numeric: tabular-nums;
+    color: #a4ffeb;
   }
 </style>
 <button id="screen" type="button" aria-label="Choose a visualizer" aria-expanded="false">
   <canvas></canvas>
 </button>
-<output>Waiting for spectrum</output>
-<nav aria-label="Visualizer" hidden></nav>
+<output id="spectrum-status">Waiting for spectrum</output>
+<nav id="spectrum-menu" aria-label="Visualizer" hidden></nav>
+<svg
+  id="spectrum-filters"
+  xmlns="http://www.w3.org/2000/svg"
+  width="0"
+  height="0"
+  aria-hidden="true"
+  style="position: absolute"
+>
+  <filter id="tone" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0" />
+    <feComponentTransfer>
+      <feFuncR type="table" />
+      <feFuncG type="table" />
+      <feFuncB type="table" />
+    </feComponentTransfer>
+  </filter>
+  <filter id="bloom" color-interpolation-filters="sRGB">
+    <feGaussianBlur stdDeviation="3" result="soft" />
+    <feComposite in="SourceGraphic" in2="soft" operator="arithmetic" k2="1" k3="0" />
+  </filter>
+</svg>
 <script>
   'use strict';
+  const startup = null;
+  const desktop = !window.phonebox && window === window.top && location.protocol === 'file:';
+  let template;
+  if (desktop) {
+    const license = Array.from(document.head.childNodes).find(
+      (node) => node.nodeType === 8 && node.data.includes('MIT License'),
+    );
+    if (!license) throw new Error('Spectrum license missing');
+    template = [
+      '<!doctype html>',
+      '<meta charset="utf-8">',
+      '<!--' + license.data + '-->',
+      document.getElementById('spectrum-css').outerHTML,
+      document.getElementById('screen').outerHTML,
+      document.getElementById('spectrum-status').outerHTML,
+      document.getElementById('spectrum-menu').outerHTML,
+      document.getElementById('spectrum-filters').outerHTML,
+      document.currentScript.outerHTML,
+    ].join('\n');
+  }
+  const original = { color: 0, glow: 0, gain: 100, speed: 100 };
+  let style = { ...original };
+  const tones = [
+    ['Original', []],
+    ['Aurora', ['020509', '083740', '09a595', '70ffd0', 'edfff7']],
+    ['Sunset', ['08040e', '61164a', 'e23160', 'ff9948', 'fff4bb']],
+    ['Iris', ['05041a', '35168c', '804dff', 'f2a3ff', 'fff4fb']],
+    ['Glacier', ['020512', '0a3377', '179cea', '8beafa', 'f6ffff']],
+    ['Amber', ['080502', '683012', 'e48622', 'ffda65', 'fffce7']],
+  ];
+  const controls = [
+    ['color', 'Palette'],
+    ['glow', 'Glow', 0, 100],
+    ['gain', 'Gain', 50, 200],
+    ['speed', 'Speed', 50, 200],
+  ];
   const initialMode = 'flow';
   const screenButton = document.querySelector('#screen');
   const menu = document.querySelector('nav');
@@ -980,7 +1119,8 @@ SOFTWARE.
     online = true,
     timeout;
   function paint() {
-    if (document.hidden || !menu.hidden || !canvas.width || !canvas.height) return;
+    if (document.hidden || (!menu.hidden && menu.dataset.page !== 'style') || !canvas.width || !canvas.height)
+      return;
     g.save();
     const [, draw, background] = mode;
     const cached =
@@ -1060,14 +1200,17 @@ SOFTWARE.
     asleep = false;
     const previousMode = mode;
     if (!silent) advance(dt);
-    t += dt;
+    const motion = dt * (style.speed / 100);
+    t += motion;
     const a = new Array(48);
     let same = true,
       peaksChanged = false;
     bass = level = 0;
+    const gain = style.gain / 100;
     for (let i = 0; i < 48; i++) {
-      const v = Math.max(bands[i] / 100, rows[0][i] - dt * 2.6);
-      const peak = Math.max(v, peaks[i] - dt * 0.73);
+      const input = Math.min(1, (bands[i] / 100) * gain);
+      const v = Math.max(input, rows[0][i] - motion * 2.6);
+      const peak = Math.max(v, peaks[i] - motion * 0.73);
       if (v !== rows[0][i]) same = false;
       if (peak !== peaks[i]) peaksChanged = true;
       a[i] = v;
@@ -1126,6 +1269,73 @@ SOFTWARE.
     ['1 minute', 60],
     ['3 minutes', 180],
   ];
+  function applyStyle() {
+    const stops = tones[style.color][1];
+    if (stops.length) {
+      document.querySelectorAll('#tone feComponentTransfer > *').forEach((channel, i) => {
+        const values = stops.map((color) => parseInt(color.slice(i * 2, i * 2 + 2), 16) / 255);
+        channel.setAttribute('tableValues', values.join(' '));
+      });
+    }
+    document.querySelector('#bloom feComposite').setAttribute('k3', style.glow / 100);
+    const filters = [];
+    if (style.color) filters.push('url(#tone)');
+    if (style.glow) filters.push('url(#bloom)');
+    canvas.style.filter = filters.join(' ') || 'none';
+  }
+  const favorites = new Set();
+  const presets = [null, null, null];
+  function snapshot() {
+    return {
+      effect: mode[1].name,
+      album,
+      schedule,
+      favorites: Array.from(favorites, (draw) => draw.name),
+      style: { ...style },
+    };
+  }
+  function checkPreset(p) {
+    if (
+      !p ||
+      !sequence.some((draw) => draw.name === p.effect) ||
+      !Number.isInteger(p.album) ||
+      !covers[p.album] ||
+      !schedules.some(([, value]) => value === p.schedule) ||
+      !Array.isArray(p.favorites) ||
+      new Set(p.favorites).size !== p.favorites.length ||
+      !p.favorites.every((name) => sequence.some((draw) => draw.name === name)) ||
+      !Number.isInteger(p.style?.color) ||
+      !tones[p.style.color] ||
+      !controls
+        .slice(1)
+        .every(
+          ([key, , min, max]) =>
+            Number.isInteger(p.style[key]) && p.style[key] >= min && p.style[key] <= max && p.style[key] % 5 === 0,
+        )
+    ) {
+      throw new Error('Invalid Spectrum preset: ' + JSON.stringify(p));
+    }
+  }
+  function loadPreset(p) {
+    album = p.album;
+    schedule = p.schedule;
+    favorites.clear();
+    for (const name of p.favorites) favorites.add(sequence.find((draw) => draw.name === name));
+    style = { ...p.style };
+    applyStyle();
+    setMode(modes.find(([, draw]) => draw.name === p.effect));
+  }
+  function download() {
+    const settings = JSON.stringify({ current: snapshot(), presets }).replace(/</g, '\\u003c');
+    const html = template.replace(/^  const startup = .+;$/m, () => '  const startup = ' + settings + ';');
+    if (!html.includes('const startup = ' + settings + ';'))
+      throw new Error('Spectrum startup settings not found');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    link.download = 'Spectrum.custom.html';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
   let schedule = 'track',
     elapsed = 0,
     track = null,
@@ -1155,8 +1365,11 @@ SOFTWARE.
       elapsed += dt;
       if (elapsed < schedule) return;
     }
-    const next = sequence[(sequence.indexOf(mode[1]) + 1) % sequence.length];
-    setMode(modes.find(([, draw]) => draw === next));
+    let index = sequence.indexOf(mode[1]);
+    do {
+      index = (index + 1) % sequence.length;
+    } while (favorites.size && !favorites.has(sequence[index]));
+    setMode(modes.find(([, draw]) => draw === sequence[index]));
   }
   function closeMenu() {
     menu.hidden = true;
@@ -1164,16 +1377,90 @@ SOFTWARE.
     screenButton.focus({ preventScroll: true });
     paint();
   }
+  function editor(item) {
+    const tabs = document.createElement('div');
+    const bar = document.createElement('div');
+    tabs.className = bar.className = 'bar';
+    menu.append(tabs, bar);
+    function show([key, title, min, max]) {
+      for (const b of tabs.querySelectorAll('[aria-pressed]'))
+        b.setAttribute('aria-pressed', String(b.dataset.key === key));
+      bar.textContent = '';
+      const reset = item(
+        '↺',
+        null,
+        () => {
+          style = { ...original };
+          applyStyle();
+          show(controls[0]);
+        },
+        bar,
+      );
+      reset.setAttribute('aria-label', 'Reset style');
+      reset.className = 'small';
+      if (key === 'color') {
+        tones.forEach(([name, stops], i) => {
+          const swatch = item(
+            i === style.color ? '✓' : '',
+            i === style.color,
+            () => {
+              style.color = i;
+              applyStyle();
+              for (const b of bar.querySelectorAll('.swatch')) {
+                b.setAttribute('aria-pressed', String(b === swatch));
+                b.textContent = b === swatch ? '✓' : '';
+              }
+            },
+            bar,
+          );
+          swatch.className = 'swatch';
+          swatch.setAttribute('aria-label', name);
+          swatch.title = name;
+          swatch.style.background = stops.length
+            ? 'linear-gradient(120deg,#' + stops.slice(1).join(',#') + ')'
+            : 'linear-gradient(120deg,#147ef2,#1cd7be,#ef5ca1,#ffc765)';
+        });
+      } else {
+        const slider = document.createElement('input');
+        const value = document.createElement('span');
+        slider.type = 'range';
+        slider.min = min;
+        slider.max = max;
+        slider.step = 5;
+        slider.value = style[key];
+        slider.setAttribute('aria-label', title);
+        value.className = 'value';
+        value.textContent = style[key] + '%';
+        slider.oninput = () => {
+          style[key] = slider.valueAsNumber;
+          value.textContent = style[key] + '%';
+          if (key === 'glow') applyStyle();
+        };
+        bar.append(slider, value);
+      }
+      const done = item('✓', null, closeMenu, bar);
+      done.setAttribute('aria-label', 'Apply style');
+      done.className = 'small accent';
+    }
+    for (const control of controls) {
+      const tab = item(control[1], false, () => show(control), tabs);
+      tab.dataset.key = control[0];
+    }
+    const back = item('←', null, () => choices('auto'), tabs);
+    back.className = 'small muted';
+    back.setAttribute('aria-label', 'Back');
+    show(controls[0]);
+  }
   function choices(page = 'main') {
     menu.textContent = '';
     menu.dataset.page = page;
-    function item(title, selected, click) {
+    function item(title, selected, click, parent = menu) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = title;
       if (selected !== null) b.setAttribute('aria-pressed', String(selected));
       b.onclick = click;
-      menu.append(b);
+      parent.append(b);
       return b;
     }
     if (page === 'main') {
@@ -1188,6 +1475,49 @@ SOFTWARE.
       const auto = item('Auto', schedule !== 0, () => choices('auto'));
       auto.className = 'auto';
       auto.setAttribute('aria-label', 'Auto rotation · ' + schedules.find((x) => x[1] === schedule)[0]);
+    } else if (page === 'favorites') {
+      for (const [name, draw] of modes) {
+        const button = item(name, favorites.has(draw), () => {
+          if (favorites.has(draw)) favorites.delete(draw);
+          else favorites.add(draw);
+          button.setAttribute('aria-pressed', String(favorites.has(draw)));
+          done.textContent = favoriteCount();
+        });
+        if (draw === waterfall) button.className = 'long';
+      }
+      const favoriteCount = () => (favorites.size ? '✓ ' + favorites.size + ' / ' + modes.length : '✓ All');
+      const done = item(favoriteCount(), null, () => choices('auto'));
+      done.className = 'accent';
+    } else if (page === 'style') {
+      editor(item);
+    } else if (page === 'presets') {
+      presets.forEach((p) => {
+        const b = item(p ? modes.find(([, draw]) => draw.name === p.effect)[0] : 'Empty', null, () => {
+          loadPreset(p);
+          closeMenu();
+        });
+        b.disabled = !p;
+        if (p) {
+          b.className = 'accent';
+          const [name, stops] = tones[p.style.color];
+          b.setAttribute('aria-label', b.textContent + ' · ' + name);
+          b.style.borderBottom = '3px solid ' + (stops.length ? '#' + stops[2] : '#78f5db');
+        }
+      });
+      presets.forEach((p, i) =>
+        item((p ? 'Replace ' : 'Save ') + (i + 1), null, () => {
+          presets[i] = snapshot();
+          choices('presets');
+        }),
+      );
+      if (desktop) item('Download HTML', null, download).className = 'footer accent';
+      else {
+        const note = document.createElement('span');
+        note.className = 'note footer';
+        note.textContent = 'Saved until reload';
+        menu.append(note);
+      }
+      item('Back', null, () => choices('auto')).className = 'muted';
     } else {
       if (page === 'covers')
         covers.forEach((title, i) =>
@@ -1197,7 +1527,7 @@ SOFTWARE.
             closeMenu();
           }),
         );
-      if (page === 'auto')
+      if (page === 'auto') {
         for (const [title, value] of schedules)
           item(title, schedule === value, () => {
             schedule = value;
@@ -1205,11 +1535,17 @@ SOFTWARE.
             pending = false;
             closeMenu();
           });
+        item('★ Favorites', null, () => choices('favorites')).className = 'accent';
+        item('Style', null, () => choices('style')).className = 'accent';
+        item('Presets', null, () => choices('presets')).className = 'accent';
+      }
       item('Back', null, () => choices());
     }
     menu.hidden = false;
     screenButton.setAttribute('aria-expanded', 'true');
-    menu.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+    (menu.querySelector('[aria-pressed=true]') || menu.querySelector('button:enabled')).focus({
+      preventScroll: true,
+    });
   }
   screenButton.onclick = () => choices();
   document.addEventListener('keydown', (e) => {
@@ -1228,7 +1564,41 @@ SOFTWARE.
     if (document.hidden) clearSignal(online ? 'Waiting for spectrum' : 'Computer offline');
     else paint();
   });
-  if (window.phonebox) {
+  if (startup !== null) {
+    if (!Array.isArray(startup.presets) || startup.presets.length !== presets.length)
+      throw new Error('Expected three Spectrum preset slots');
+    checkPreset(startup.current);
+    startup.presets.forEach((p, i) => {
+      if (p !== null) checkPreset(p);
+      presets[i] = p;
+    });
+    loadPreset(startup.current);
+  }
+  if (desktop) {
+    let demoFrame = 0;
+    function previewFrame() {
+      const n = demoFrame++;
+      const sample = Array.from({ length: 48 }, (_, i) =>
+        Math.round(
+          12 +
+            15 * S(i * 0.26 + n * 0.09) ** 2 +
+            38 * S(i * 0.12 - n * 0.055) ** 4 +
+            (n % 10 === 0 ? 34 : 8) * E(-((i - 4) ** 2) / 11),
+        ),
+      );
+      receive(sample);
+    }
+    let preview;
+    function updateDemo() {
+      clearInterval(preview);
+      if (!document.hidden) {
+        previewFrame();
+        preview = setInterval(previewFrame, 1000 / 15);
+      }
+    }
+    document.addEventListener('visibilitychange', updateDemo);
+    updateDemo();
+  } else if (window.phonebox) {
     phonebox.on('online', (value) => {
       online = value;
       if (!online) clearSignal('Computer offline');
