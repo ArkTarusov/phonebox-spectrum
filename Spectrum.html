@@ -326,12 +326,14 @@ SOFTWARE.
   const colors = ['#040617', '#131348', '#353099', '#732cb3', '#c33089', '#fb5e54', '#ffb74b', '#fff3ad'];
   const empty = Array(48).fill(0);
   const rows = Array(60).fill(empty);
+  const envelope = empty.slice();
   const peaks = empty.slice();
   const bursts = [];
   let t = 0,
+    burstTime = 0,
     level = 0,
     bass = 0,
-    previous = 0,
+    previousBass = 0,
     lastBeat = -1;
   function rect(x, y, w, h, color) {
     g.fillStyle = color;
@@ -623,7 +625,7 @@ SOFTWARE.
     g.drawImage(stars, -300, -125);
     g.globalCompositeOperation = 'lighter';
     for (const burst of bursts) {
-      const age = t - burst.birth;
+      const age = burstTime - burst.birth;
       if (!burst.speed) {
         burst.speed = Float32Array.from(
           { length: 205 },
@@ -1073,7 +1075,6 @@ SOFTWARE.
     glow(175, 133, 213, '#0e2145');
     glow(430, 126, 170, '#320927');
   }
-  const flowInput = empty.slice();
   const ribbon = new Float32Array(24);
   function flow(a) {
     let low = 0,
@@ -1081,9 +1082,8 @@ SOFTWARE.
       high = 0;
     for (let i = 0; i < 24; i++) {
       const k = i * 2;
-      // Blend the current bands with the falling envelope so short pauses stay visible.
-      const first = 0.7 * flowInput[k] + 0.3 * a[k];
-      const second = 0.7 * flowInput[k + 1] + 0.3 * a[k + 1];
+      const first = a[k];
+      const second = a[k + 1];
       const v = 0.75 * Math.max(first, second) + 0.25 * Math.min(first, second);
       ribbon[i] = v;
       if (i < 6) low += v / 6;
@@ -1298,9 +1298,6 @@ SOFTWARE.
   let unchanged = 0;
   // Repeated levels can still shift older rows through the visible history.
   const historyLength = new Map([
-    [flow, 1],
-    [meters, 1],
-    [cover, 1],
     [scope, 6],
     [equalizer, 9],
     [matrix, 13],
@@ -1342,7 +1339,7 @@ SOFTWARE.
       cachedBackground = background;
       cachedAlbum = album;
     }
-    draw(rows[0]);
+    draw(envelope);
     g.restore();
   }
   function clearSignal(message) {
@@ -1354,10 +1351,10 @@ SOFTWARE.
     quietSince = null;
     unchanged = 0;
     peaks.fill(0);
-    flowInput.fill(0);
+    envelope.fill(0);
     rows.fill(empty);
     bursts.length = 0;
-    bass = level = previous = 0;
+    bass = level = previousBass = 0;
     lastBeat = -1;
     if (!asleep) paint();
     asleep = true;
@@ -1384,7 +1381,8 @@ SOFTWARE.
       return;
     }
     const now = performance.now();
-    const dt = lastFrame ? Math.min(0.25, (now - lastFrame) / 1000) : 1 / 15;
+    const frameTime = lastFrame ? (now - lastFrame) / 1000 : 1 / 15;
+    const dt = Math.min(0.25, frameTime);
     lastFrame = now;
     if (!timeout) timeout = setTimeout(checkStream, 1500);
     if (!statusText.hidden) statusText.hidden = true;
@@ -1396,50 +1394,66 @@ SOFTWARE.
     const previousMode = mode;
     if (!silent) advance(dt);
     const draw = mode[1];
-    const motion = dt * (style.speed / 100);
-    t += motion;
-    const a = new Array(48);
-    let same = true,
+    const speed = style.speed / 100;
+    const motion = dt * speed;
+    const decay = 1 - E(-3 * frameTime * speed);
+    const row = new Array(48);
+    let change = 0,
+      beatBass = 0,
+      sameRow = true,
       peaksChanged = false;
     bass = level = 0;
     const gain = style.gain / 100;
     for (let i = 0; i < 48; i++) {
       const input = Math.min(1, (bands[i] / 100) * gain);
-      const v = Math.max(input, rows[0][i] - motion * 2.6);
-      const peak = Math.max(v, peaks[i] - motion * 0.73);
-      if (v !== rows[0][i] || (draw === flow && input !== flowInput[i])) same = false;
-      flowInput[i] = input;
+      // Shorter tails keep adjacent hits distinct in the history and the spark detector.
+      row[i] = Math.max(input, rows[0][i] - motion * 2.6);
+      if (row[i] !== rows[0][i]) sameRow = false;
+      // The offset lets the exponential release reach silence in 0.6 s from full scale.
+      const band = Math.max(input, envelope[i] - (envelope[i] + 0.2) * decay);
+      change += Math.abs(band - envelope[i]);
+      envelope[i] = band;
+      const peak = Math.max(band, peaks[i] - motion * 0.73);
       if (peak !== peaks[i]) peaksChanged = true;
-      a[i] = v;
       peaks[i] = peak;
-      level = Math.max(level, v);
-      if (i < 10) bass = Math.max(bass, v);
+      level = Math.max(level, band);
+      if (i < 10) {
+        bass = Math.max(bass, band);
+        beatBass = Math.max(beatBass, row[i]);
+      }
     }
-    unchanged = same ? unchanged + 1 : 0;
-    rows.unshift(a);
+    unchanged = sameRow ? unchanged + 1 : 0;
+    rows.unshift(row);
     rows.pop();
+    // Two full bands of change give normal speed. A steady spectrum holds the phase.
+    t += motion * ((2 * change) / (2 + change));
+    burstTime += motion;
     const hadBursts = bursts.length > 0;
-    while (bursts.length && t - bursts[0].birth >= 1.65) bursts.shift();
-    if (bass > 0.12 && bass > previous + 0.07 && t - lastBeat > 0.18) {
-      bursts.push({ birth: t - 0.04, force: 0.43 + bass });
-      lastBeat = t;
+    while (bursts.length && burstTime - bursts[0].birth >= 1.65) bursts.shift();
+    if (beatBass > 0.12 && beatBass > previousBass + 0.07 && burstTime - lastBeat > 0.18) {
+      bursts.push({ birth: burstTime - 0.04, force: 0.43 + beatBass });
+      lastBeat = burstTime;
     }
-    previous = bass;
+    previousBass = beatBass;
     const usesPeaks = draw === leds || draw === mirror || draw === retro;
-    if (quietSince !== null && !level) {
-      const history = historyLength.get(draw) || 1;
-      const falling = usesPeaks && peaks.some(Boolean);
-      if (!falling && (draw !== dust || !bursts.length) && unchanged >= history - 1) {
+    const history = historyLength.get(draw);
+    if (quietSince !== null) {
+      const settled = history ? unchanged >= history - 1 && !row.some(Boolean) : !level;
+      const falling = (usesPeaks && peaks.some(Boolean)) || (draw === dust && bursts.length > 0);
+      if (settled && !falling) {
         clearSignal('');
         return;
       }
     }
-    if (same && mode === previousMode) {
-      if (usesPeaks && !peaksChanged) return;
-      if (draw === dust && !hadBursts && !bursts.length) return;
-      if (historyLength.has(draw) && unchanged >= historyLength.get(draw)) return;
+    const changed = history ? unchanged < history : change > 0;
+    if (
+      mode !== previousMode ||
+      changed ||
+      (usesPeaks && peaksChanged) ||
+      (draw === dust && (hadBursts || bursts.length))
+    ) {
+      paint();
     }
-    paint();
   }
 
   const sequence = [

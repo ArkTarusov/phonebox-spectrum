@@ -10,7 +10,9 @@ An unofficial standalone music visualizer for [PhoneBox](https://github.com/ersi
 | **Plasma** | **Fractal** | **Sparks** |
 | ![Plasma](previews/plasma.webp) | ![Fractal](previews/fractal.webp) | ![Sparks](previews/sparks.webp) |
 
-Flow maps the 48 spectrum bands from bass on the left to treble on the right. The curves settle when the levels hold steady and flatten during pauses.
+Flow maps the 48 spectrum bands from bass on the left to treble on the right. Meters and decorative effects respond to peaks immediately and fade over about 0.6 seconds from full scale at normal speed. History views keep shorter trails so successive hits stay distinct.
+
+Tunnel, Plasma, Fractal, Orbit, Liquid metal, Lissajous and Starfield move as the spectrum changes. Once the levels settle, the picture holds still. A timer can still switch effects while sound is playing.
 
 ## New in v0.2.0
 
