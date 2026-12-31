@@ -109,7 +109,16 @@ SOFTWARE.
     font-size: min(9.5vh, 3.65vw);
   }
   nav button.long {
-    font-size: min(8.5vh, 2.9vw);
+    position: relative;
+  }
+  nav button.long span {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    white-space: nowrap;
+    /* Scale after layout to keep Android's minimum font size from clipping long names. */
+    font-size: min(17vh, 5.65vw);
+    transform: translate(-50%, -50%) scale(0.5);
   }
   nav[data-page='main'] button.auto {
     color: #9baac1;
@@ -1713,6 +1722,12 @@ SOFTWARE.
         item('Пресеты', null, () => choices('presets')).className = 'accent';
       }
       item('Назад', null, () => choices());
+    }
+    for (const button of menu.querySelectorAll('button.long')) {
+      const name = document.createElement('span');
+      name.textContent = button.textContent;
+      button.textContent = '';
+      button.append(name);
     }
     menu.hidden = false;
     screenButton.setAttribute('aria-expanded', 'true');
