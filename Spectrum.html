@@ -101,6 +101,7 @@ SOFTWARE.
   }
   nav[data-page='main'],
   nav[data-page='favorites'] {
+    gap: 1.6vh;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   nav[data-page='main'] button,
@@ -299,6 +300,10 @@ SOFTWARE.
     ['Plasma', plasma],
     ['Fractal', fractal, fractalBackground],
     ['Orbit', orbit, orbitBackground],
+    ['Liquid metal', metal],
+    ['Lissajous', lissajous, lissajousBackground],
+    ['Starfield', starfield, starfieldBackground],
+    ['Retro', retro, retroBackground],
   ];
   let mode = modes.find(([, draw]) => draw.name === initialMode);
   if (!mode) throw new Error('Unknown spectrum mode: ' + initialMode);
@@ -1100,6 +1105,169 @@ SOFTWARE.
     }
   }
 
+  let metalLayer;
+  function metal(a) {
+    if (!metalLayer) {
+      const surface = document.createElement('canvas');
+      surface.width = 256;
+      surface.height = 108;
+      const c = surface.getContext('2d');
+      const image = c.createImageData(surface.width, surface.height);
+      const reflection = c.createLinearGradient(0, 0, 256, 0);
+      const stops = [
+        [0, '#050914'],
+        [0.09, '#273353'],
+        [0.14, '#819db9'],
+        [0.165, '#f9ffff'],
+        [0.191, '#7995be'],
+        [0.22, '#09112a'],
+        [0.28, '#172849'],
+        [0.42, '#89cefc'],
+        [0.49, '#fcffff'],
+        [0.504, '#deecff'],
+        [0.542, '#050718'],
+        [0.64, '#101831'],
+        [0.71, '#996552'],
+        [0.74, '#ffe6c7'],
+        [0.79, '#593540'],
+        [0.84, '#101732'],
+        [0.93, '#02030b'],
+        [1, '#050914'],
+      ];
+      for (const [offset, color] of stops) reflection.addColorStop(offset, color);
+      c.fillStyle = reflection;
+      c.fillRect(0, 0, 256, 1);
+      metalLayer = {
+        surface,
+        c,
+        image,
+        pixels: new Uint32Array(image.data.buffer),
+        chrome: new Uint32Array(c.getImageData(0, 0, 256, 1).data.buffer),
+        waves: new Float32Array(256),
+      };
+    }
+    const { surface, c, image, pixels, chrome, waves } = metalLayer;
+    for (let i = 0; i < 256; i++) {
+      const x = (i - 128) / 45;
+      const band = (i * 47) / 255,
+        k = Math.floor(band);
+      const ripple = a[k] + (a[Math.min(47, k + 1)] - a[k]) * (band - k);
+      waves[i] = 0.65 * S(x * 2.4 + t) + 0.43 * C(x * 3.8 - t * 0.8) + 0.15 * ripple;
+    }
+    let index = 0;
+    for (let j = 0; j < 108; j++) {
+      const y = (j - 54) / 36;
+      const drift = S(2 * y - t * 0.75);
+      for (let i = 0; i < 256; i++) {
+        const u = (i - 128) / 45 + 0.42 * drift;
+        const v = y + waves[i] * 0.56;
+        const slope =
+          v * (1 + 0.28 * bass) + 0.55 * S(2 * u + v * v + t * 0.63) + 0.39 * C(u * u * 0.67 + v * 3.4 - t);
+        pixels[index++] = chrome[(128 + 112 * slope) & 255];
+      }
+    }
+    c.putImageData(image, 0, 0);
+    g.globalAlpha = 0.42 + 0.58 * level;
+    g.drawImage(surface, 0, 0, 600, 250);
+  }
+
+  function lissajousBackground() {
+    glow(300, 125, 256, '#033839');
+    for (let i = 0; i <= 600; i += 25) line(i, 0, i, 250, '#62e7ce17');
+    for (let j = 0; j <= 250; j += 25) line(0, j, 600, j, '#62e7ce17');
+    line(300, 0, 300, 250, '#5effce4d');
+    line(0, 125, 600, 125, '#5effce4d');
+  }
+  function lissajous(a) {
+    const width = 110 + 143 * level;
+    const height = 57 + 49 * bass;
+    g.globalCompositeOperation = 'lighter';
+    for (let j = 3; j >= 0; j--) {
+      const phase = 1.14 * t - j * 0.077;
+      g.beginPath();
+      for (let i = 0; i <= 360; i++) {
+        const h = (i * T) / 360;
+        const x = 300 + width * S(3 * h + phase) + 22 * a[19] * S(7 * h - phase);
+        const y = 125 + height * S(4 * h) + 12 * a[34] * C(9 * h + phase * 2);
+        g.lineTo(x, y);
+      }
+      g.strokeStyle = j ? '#288fff' : '#30ffae';
+      g.lineWidth = j ? 1.6 : 7;
+      g.globalAlpha = (0.12 + 0.68 * level) * (j ? 0.5 / j : 0.17);
+      g.stroke();
+      if (!j) {
+        g.globalAlpha = 0.38 + 0.59 * level;
+        g.lineWidth = 1.7;
+        g.strokeStyle = '#90ffcf';
+        g.stroke();
+      }
+    }
+  }
+
+  const field = Array.from({ length: 420 }, (_, i) => {
+    const angle = T * seed(i + 601);
+    const radius = 14 + 92 * seed(i + 405);
+    return { x: radius * C(angle), y: radius * S(angle), depth: seed(i + 527), band: i % 48 };
+  });
+  function starfieldBackground() {
+    glow(180, 142, 204, '#0a1a44');
+    glow(410, 99, 196, '#2a0c43');
+    for (let i = 0; i < 240; i++) rect(600 * seed(i + 109), 250 * seed(i + 837), 1, 1, '#c2daff73');
+  }
+  function starfield(a) {
+    g.translate(300 + 28 * S(0.51 * t), 125 + 12 * C(0.74 * t));
+    g.rotate(0.11 * t);
+    g.globalCompositeOperation = 'lighter';
+    glow(0, 0, 49 + 36 * bass, '#173477');
+    const colors = ['#499fff', '#d289ff', '#97efff', '#fff1ca'];
+    g.globalAlpha = 0.32 + 0.66 * level;
+    for (let group = 0; group < colors.length; group++) {
+      g.beginPath();
+      for (let i = group; i < field.length; i += colors.length) {
+        const star = field[i];
+        const z = 1.08 - ((star.depth + t * 0.38) % 1);
+        const length = 0.018 + 0.17 * a[star.band] + 0.04 * bass;
+        g.moveTo(star.x / (z + length), star.y / (z + length));
+        g.lineTo(star.x / z, star.y / z);
+      }
+      g.lineWidth = 0.88 + group * 0.22;
+      g.strokeStyle = colors[group];
+      g.stroke();
+    }
+  }
+
+  const retroFill = gradient(16, 163, ['#ff274b', '#ff8c22', '#ffea35', '#86f527', '#12df62', '#00ad87']);
+  function retroBackground() {
+    rect(0, 0, 600, 250, '#060a15');
+    for (let j = 0; j < 20; j++) rect(14, 14 + j * 8, 572, 6, '#131f28');
+    rect(14, 184, 572, 53, '#04171c');
+    for (let x = 17; x < 590; x += 12) rect(x, 184, 1, 53, '#10514f66');
+    line(14, 210, 586, 210, '#1a675d');
+  }
+  function retro(a) {
+    for (let i = 0; i < 48; i++) {
+      const x = 14 + i * 12;
+      const h = Math.round(a[i] * 20) * 8;
+      if (h) rect(x, 174 - h, 10, h, retroFill);
+    }
+    for (let j = 0; j < 20; j++) rect(14, 20 + j * 8, 572, 2, '#060a15');
+    for (let i = 0; i < 48; i++) {
+      const x = 14 + i * 12;
+      rect(x + 10, 14, 2, 160, '#060a15');
+      if (peaks[i]) rect(x, 171 - Math.round(20 * peaks[i]) * 8, 10, 3, '#fffbd4');
+    }
+    g.beginPath();
+    for (let i = 0; i < 48; i++) {
+      const y = 210 + (i % 2 ? 1 : -1) * Math.round(23 * a[i]);
+      const x = 17 + i * 12;
+      g.lineTo(x, y);
+      g.lineTo(x + 5, y);
+    }
+    g.strokeStyle = '#61ffe5';
+    g.lineWidth = 2;
+    g.stroke();
+  }
+
   const backdrop = document.createElement('canvas');
   let cachedBackground, cachedAlbum;
   let unchanged = 0;
@@ -1229,16 +1397,17 @@ SOFTWARE.
     }
     previous = bass;
     const draw = mode[1];
+    const usesPeaks = draw === leds || draw === mirror || draw === retro;
     if (quietSince !== null && !level) {
       const history = draw === flow ? 7 : historyLength.get(draw) || 1;
-      const falling = (draw === leds || draw === mirror) && peaks.some(Boolean);
+      const falling = usesPeaks && peaks.some(Boolean);
       if (!falling && (draw !== dust || !bursts.length) && unchanged >= history - 1) {
         clearSignal('');
         return;
       }
     }
     if (same && mode === previousMode) {
-      if ((draw === leds || draw === mirror) && !peaksChanged) return;
+      if (usesPeaks && !peaksChanged) return;
       if (draw === dust && !hadBursts && !bursts.length) return;
       if (historyLength.has(draw) && unchanged >= historyLength.get(draw)) return;
     }
@@ -1261,6 +1430,10 @@ SOFTWARE.
     cover,
     cascade,
     matrix,
+    metal,
+    lissajous,
+    starfield,
+    retro,
   ];
   const schedules = [
     ['Manual', 0],
@@ -1470,7 +1643,7 @@ SOFTWARE.
           setMode(m);
           closeMenu();
         });
-        if (m[1] === waterfall) b.className = 'long';
+        if (m[1] === waterfall || m[1] === metal) b.className = 'long';
       }
       const auto = item('Auto', schedule !== 0, () => choices('auto'));
       auto.className = 'auto';
@@ -1483,7 +1656,7 @@ SOFTWARE.
           button.setAttribute('aria-pressed', String(favorites.has(draw)));
           done.textContent = favoriteCount();
         });
-        if (draw === waterfall) button.className = 'long';
+        if (draw === waterfall || draw === metal) button.className = 'long';
       }
       const favoriteCount = () => (favorites.size ? '✓ ' + favorites.size + ' / ' + modes.length : '✓ All');
       const done = item(favoriteCount(), null, () => choices('auto'));
