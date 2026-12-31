@@ -1073,41 +1073,57 @@ SOFTWARE.
     glow(175, 133, 213, '#0e2145');
     glow(430, 126, 170, '#320927');
   }
-  function flow() {
+  const flowInput = empty.slice();
+  const ribbon = new Float32Array(24);
+  function flow(a) {
+    let low = 0,
+      mid = 0,
+      high = 0;
+    for (let i = 0; i < 24; i++) {
+      const k = i * 2;
+      // Blend the current bands with the falling envelope so short pauses stay visible.
+      const first = 0.7 * flowInput[k] + 0.3 * a[k];
+      const second = 0.7 * flowInput[k + 1] + 0.3 * a[k + 1];
+      const v = 0.75 * Math.max(first, second) + 0.25 * Math.min(first, second);
+      ribbon[i] = v;
+      if (i < 6) low += v / 6;
+      else if (i < 16) mid += v / 10;
+      else high += v / 8;
+    }
+    const strength = Math.sqrt(level * Math.max(low, mid, high));
+    for (let i = 0; i < ribbon.length; i++) {
+      const v = 0.9 * ribbon[i] + 0.1 * strength;
+      // Taper the boost near full scale so loud peaks still fit the canvas.
+      ribbon[i] = v * (1 + 0.15 * (1 - v ** 6));
+    }
     g.strokeStyle = flowGradient;
-
     g.globalCompositeOperation = 'lighter';
     for (let j = 0; j < 13; j++) {
       const d = (j - 6) / 6;
-      const row = rows[Math.floor(j / 2)];
+      const center = 125 + d * (2 + strength * 7);
       g.beginPath();
-      for (let i = 0; i <= 48; i++) {
-        const x = i / 48;
-        const gate = S(Math.PI * x);
-        const pos = x * 47,
-          k = Math.floor(pos),
-          u = pos - k;
-        const v = row[k] * (1 - u) + row[Math.min(47, k + 1)] * u;
-        const y =
-          125 +
-          gate *
-            (44 * S(7 * x + t * 1.4 + d * 0.74) +
-              27 * C(13 * x - 1.7 * t + d * 1.65) +
-              (18 + 27 * bass) * S(4 * x - t + d) * d +
-              (v - 0.32) * (30 + 17 * d) * C(11 * x + t)) +
-          d * 11;
-        g.lineTo(600 * x, y);
+      g.moveTo(0, center);
+      let y = center;
+      for (let i = 0; i < 24; i++) {
+        const x = (i + 1) / 25;
+        const v = ribbon[i];
+        const next =
+          center +
+          v * (85 * S(9.5 * x - 1.6 + low * 2.6 + d * 1.12) + 24 * C(15 * x - mid * 3 + high - d * 1.3) + 5 * d);
+        g.quadraticCurveTo(24 * i, y, 24 * i + 12, (next + y) / 2);
+        y = next;
       }
-      g.globalAlpha = (0.17 + 0.49 * level) * (1 - 0.51 * Math.abs(d));
+      g.quadraticCurveTo(576, y, 600, center);
+      g.globalAlpha = (0.045 + 0.63 * strength) * (1 - 0.51 * Math.abs(d));
       g.lineWidth = 1.45;
       g.stroke();
       if (j === 6 || j === 1 || j === 11) {
         if (j === 6) {
-          g.globalAlpha = 0.09;
+          g.globalAlpha = 0.13 * strength;
           g.lineWidth = 12;
           g.stroke();
         }
-        g.globalAlpha = 0.8;
+        g.globalAlpha = 0.18 + 0.74 * Math.sqrt(strength);
         g.lineWidth = 1.8;
         g.stroke();
       }
@@ -1282,6 +1298,7 @@ SOFTWARE.
   let unchanged = 0;
   // Repeated levels can still shift older rows through the visible history.
   const historyLength = new Map([
+    [flow, 1],
     [meters, 1],
     [cover, 1],
     [scope, 6],
@@ -1337,6 +1354,7 @@ SOFTWARE.
     quietSince = null;
     unchanged = 0;
     peaks.fill(0);
+    flowInput.fill(0);
     rows.fill(empty);
     bursts.length = 0;
     bass = level = previous = 0;
@@ -1377,6 +1395,7 @@ SOFTWARE.
     asleep = false;
     const previousMode = mode;
     if (!silent) advance(dt);
+    const draw = mode[1];
     const motion = dt * (style.speed / 100);
     t += motion;
     const a = new Array(48);
@@ -1388,7 +1407,8 @@ SOFTWARE.
       const input = Math.min(1, (bands[i] / 100) * gain);
       const v = Math.max(input, rows[0][i] - motion * 2.6);
       const peak = Math.max(v, peaks[i] - motion * 0.73);
-      if (v !== rows[0][i]) same = false;
+      if (v !== rows[0][i] || (draw === flow && input !== flowInput[i])) same = false;
+      flowInput[i] = input;
       if (peak !== peaks[i]) peaksChanged = true;
       a[i] = v;
       peaks[i] = peak;
@@ -1405,10 +1425,9 @@ SOFTWARE.
       lastBeat = t;
     }
     previous = bass;
-    const draw = mode[1];
     const usesPeaks = draw === leds || draw === mirror || draw === retro;
     if (quietSince !== null && !level) {
-      const history = draw === flow ? 7 : historyLength.get(draw) || 1;
+      const history = historyLength.get(draw) || 1;
       const falling = usesPeaks && peaks.some(Boolean);
       if (!falling && (draw !== dust || !bursts.length) && unchanged >= history - 1) {
         clearSignal('');

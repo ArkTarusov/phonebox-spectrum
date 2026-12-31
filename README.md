@@ -10,6 +10,8 @@ An unofficial standalone music visualizer for [PhoneBox](https://github.com/ersi
 | **Plasma** | **Fractal** | **Sparks** |
 | ![Plasma](previews/plasma.webp) | ![Fractal](previews/fractal.webp) | ![Sparks](previews/sparks.webp) |
 
+Flow maps the 48 spectrum bands from bass on the left to treble on the right. The curves settle when the levels hold steady and flatten during pauses.
+
 ## New in v0.2.0
 
 | Liquid metal | Lissajous |
