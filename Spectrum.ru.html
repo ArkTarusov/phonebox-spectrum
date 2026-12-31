@@ -1056,11 +1056,6 @@ SOFTWARE.
     if (silent && asleep) return;
     if (silent) {
       if (quietSince === null) quietSince = now;
-      const decay = mode[1] === dust ? 1650 : 550;
-      if (now - quietSince >= decay) {
-        clearSignal('');
-        return;
-      }
     } else quietSince = null;
     asleep = false;
     const previousMode = mode;
@@ -1090,8 +1085,16 @@ SOFTWARE.
       lastBeat = t;
     }
     previous = bass;
+    const draw = mode[1];
+    if (quietSince !== null && !level) {
+      const history = draw === flow ? 7 : historyLength.get(draw) || 1;
+      const falling = (draw === leds || draw === mirror) && peaks.some(Boolean);
+      if (!falling && (draw !== dust || !bursts.length) && unchanged >= history - 1) {
+        clearSignal('');
+        return;
+      }
+    }
     if (same && mode === previousMode) {
-      const draw = mode[1];
       if ((draw === leds || draw === mirror) && !peaksChanged) return;
       if (draw === dust && !hadBursts && !bursts.length) return;
       if (historyLength.has(draw) && unchanged >= historyLength.get(draw)) return;
