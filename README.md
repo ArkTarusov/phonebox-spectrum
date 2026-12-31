@@ -2,13 +2,21 @@
 
 [Russian guide](README.ru.md) · [Download](https://github.com/ArkTarusov/phonebox-spectrum/releases/latest)
 
-An unofficial standalone music visualizer for [PhoneBox](https://github.com/ersinkoc/phonebox). Put a 4×2 tile below Now Playing, or give the visualizer a page of its own. Tap to choose from 15 effects. Start with Flow and let each new track bring up the next effect.
+An unofficial standalone music visualizer for [PhoneBox](https://github.com/ersinkoc/phonebox). Put a 4×2 tile below Now Playing, or give the visualizer a page of its own. Tap to choose from 19 effects. Start with Flow and let each new track bring up the next effect.
 
 | Flow | Tunnel | 3D bars |
 | :---: | :---: | :---: |
 | ![Flow](previews/flow.webp) | ![Tunnel](previews/tunnel.webp) | ![3D bars](previews/bars.webp) |
 | **Plasma** | **Fractal** | **Sparks** |
 | ![Plasma](previews/plasma.webp) | ![Fractal](previews/fractal.webp) | ![Sparks](previews/sparks.webp) |
+
+## New in v0.2.0
+
+| Liquid metal | Lissajous |
+| :---: | :---: |
+| ![Shifting metallic reflections](previews/metal.webp) | ![Lissajous curves with glowing trails](previews/lissajous.webp) |
+| **Starfield** | **Retro** |
+| ![Star streaks in perspective](previews/starfield.webp) | ![Segmented bars with falling peaks and a band trace](previews/retro.webp) |
 
 The previews use simulated spectrum levels. The widget draws the live spectrum supplied by PhoneBox. It needs no extra desktop service, Android app or API key.
 
@@ -47,7 +55,7 @@ By default, the widget starts in **Flow** with **By track** enabled. Track chang
 
 Open **Auto** from the effect picker.
 
-- **Favorites** limits automatic rotation to the highlighted effects. Tap the count to finish. Clear all highlights to rotate through all 15. Manual selection always shows every effect.
+- **Favorites** limits automatic rotation to the highlighted effects. Tap the count to finish. Clear all highlights to rotate through all 19. Manual selection always shows every effect.
 - **Style** previews six palettes, extra glow, gain and animation speed. Gain changes the response to sound. Speed changes motion and decay while the rotation timer keeps real time. Tap ↺ to reset the style or ✓ to return to the visualizer. The original palette with zero extra glow avoids extra filter passes.
 - **Presets** has three slots. Save the current effect, cover, style, favorites and rotation schedule together. Tap a saved effect to recall it. Changes made on the panel last until PhoneBox reloads the widget.
 
@@ -61,7 +69,7 @@ PhoneBox runs this widget in a sandboxed Custom HTML frame. The widget reads con
 
 ## Compatibility
 
-Tested on Windows 10 Pro with Chromium and PhoneBox’s 0.13.10 web demo for both languages, including page import, all 15 effects, rotation, silence and reconnection. Page import also passed on the 0.13.9 demo. These checks use simulated data. Performance varies by device and effect.
+Tested on Windows 10 Pro with Chromium and PhoneBox’s 0.13.10 web demo for both languages, including page import, all 19 effects, rotation, silence and reconnection. Page import also passed on the 0.13.9 demo. These checks use simulated data. Performance varies by device and effect.
 
 ## Feedback
 
